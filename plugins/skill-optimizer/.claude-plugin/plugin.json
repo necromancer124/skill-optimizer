@@ -1,6 +1,6 @@
 {
   "name": "skill-optimizer",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Say \"optimize <skill>\": measures where that skill's sessions spend tokens, finds the work agents keep redoing, builds it into scripts inside the skill, updates SKILL.md and estimates the saving.",
   "author": {
     "name": "necromancer124"
