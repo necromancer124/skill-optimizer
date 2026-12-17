@@ -2,6 +2,14 @@
 
 Audit a skill's token cost before deciding whether to automate anything. Best for recurring, tool-heavy workflows. For short or infrequent tasks, a smaller instruction file or no change may be the best answer.
 
+## Install
+
+```
+/plugin install skill-optimizer --marketplace necromancer124/skill-optimizer
+```
+
+Start a new session, then say **optimize <skill>** (builds scripts and slims the skill, asks before committing) or **audit <skill>** (read-only report).
+
 ## Try the local version
 
 From the extracted repository with Claude Code installed:
