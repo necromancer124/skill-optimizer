@@ -1,0 +1,12 @@
+{
+  "name": "skill-optimizer",
+  "version": "1.0.0",
+  "description": "Say \"optimize <skill>\": measures where that skill's sessions spend tokens, finds the work agents keep redoing, builds it into scripts inside the skill, updates SKILL.md and estimates the saving.",
+  "author": {
+    "name": "necromancer124"
+  },
+  "homepage": "https://github.com/necromancer124/skill-optimizer",
+  "repository": "https://github.com/necromancer124/skill-optimizer",
+  "license": "MIT",
+  "keywords": ["skills", "tokens", "optimization", "agent-skills", "claude-code", "transcripts"]
+}
