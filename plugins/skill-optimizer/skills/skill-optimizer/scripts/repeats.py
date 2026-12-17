@@ -7,7 +7,7 @@ long one-off commands), groups pieces that do the same job (shared identifier sh
 similarity), and ranks groups by the tokens spent writing them. A group that appears in several
 sessions, or several times in one long session, is a strong candidate for a script.
 Also counts recurring shell command shapes (e.g. "ffmpeg -i * -filter_complex *").
-Prints only short previews (--show lines) so private code stays out of reports.
+Code previews are off by default. --show N may expose sensitive code.
 """
 import argparse
 import json
@@ -96,11 +96,14 @@ def main(argv=None):
     p.add_argument('--min', type=int, default=2, help='Smallest group to report (default 2)')
     p.add_argument('--min-tokens', type=int, default=60, help='Ignore pieces smaller than this (default 60)')
     p.add_argument('--threshold', type=float, default=0.35, help='Similarity to join a group (default 0.35)')
-    p.add_argument('--show', type=int, default=2, help='Preview lines per group (0 = none)')
+    p.add_argument('--show', type=int, default=0, help='Preview lines per group (default none)')
+    p.add_argument('--turns', type=int, help='Only the first N user requests of each session')
     p.add_argument('--top', type=int, default=12)
     a = p.parse_args(argv)
 
-    sessions = [Session(resolve(x)) for x in a.sessions]
+    if a.show < 0 or (a.turns is not None and a.turns < 1):
+        p.error('Use nonnegative --show and positive --turns')
+    sessions = [Session(resolve(x), a.turns) for x in a.sessions]
     pieces, groups, shape_runs, shape_sessions = analyze(sessions, a.min_tokens, a.threshold)
     out = []
     for g in groups:

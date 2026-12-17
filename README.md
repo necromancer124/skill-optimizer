@@ -1,57 +1,54 @@
 # skill-optimizer
 
-**Say "optimize <skill>" and your agent makes that skill cheaper to run.**
+Audit a skill's token cost before deciding whether to automate anything. Best for recurring, tool-heavy workflows. For short or infrequent tasks, a smaller instruction file or no change may be the best answer.
 
-skill-optimizer is an [Agent Skill](https://agentskills.io/specification) and Claude Code plugin. It reads the local transcripts of sessions that used a skill and measures where the tokens went. Then it finds the work the agent keeps redoing by hand, builds that work into scripts inside the skill, and updates the skill's SKILL.md. It finishes with an estimate of the saving: a coded one by default, or a real before/after A/B test if you ask for proof.
+## Try the local version
 
-## Install
+From the extracted repository with Claude Code installed:
 
-```
-/plugin install skill-optimizer --marketplace necromancer124/skill-optimizer
-```
-
-Start a new session, then say something like `optimize clapcode` or `why does my deploy skill use so many tokens?`.
-
-## What it does
-
-1. **Finds the evidence.** It looks for sessions that used the skill (`sessions.py`).
-2. **Measures them** (`stats.py`). It reports model calls, how much context each call re-reads, the tool results that stay in context longest, images, and the code the agent wrote by hand.
-3. **Finds repeats** (`repeats.py`). These are code written again and again, plus command patterns run over and over, such as the same `ffmpeg` or `ffprobe` line 14 times.
-4. **Builds tools** inside the skill. Each one does one job end to end, prints short JSON and explains itself in `--help`. It comes with tests.
-5. **Updates SKILL.md.** It adds a short tools table and nothing more, then checks the skill didn't get heavier (`skill_cost.py --against`).
-6. **Checks the saving.**
-   - A quick coded estimate (`estimate.py`) replays the measured sessions as if the tools existed.
-   - A full A/B test (`compare.py`, `references/ab-test.md`) runs only when you ask for proof.
-7. **Commits** in the skill's repo on a branch. Pushing, merging and reinstalling wait for your go.
-
-## What actually costs tokens
-
-Measured on real sessions, not guessed:
-- **Every model call re-reads the whole conversation.** Fewer calls is usually the biggest saving.
-- **Big tool results and images stay in context** for every later call.
-- **Output costs about 5× input.** Hand-written helper code is output, but it is often only 5–25% of it.
-- **A longer SKILL.md is re-read on every call.** Adding tools can make a skill *more* expensive if the instructions grow too much.
-
-## A real example
-
-It was built while optimizing [clapcode](https://github.com/necromancer124/clapcode), a skill that makes coded videos. Version 1.2 added six tools (a contact-sheet maker, a clip splicer, subtitle and sound builders, a page checker and a JS kit).
-
-- **Small task, one A/B run per side (a 10-second clip):** a tie to slightly worse in weighted tokens (+7.9%). The new run wrote no helper scripts by hand, but the bigger SKILL.md and the new reference reads cost about as much. That is inside run-to-run noise.
-- **Coded estimate on a long, real project:** about 11% fewer tokens (rough, ±half). This was a 260-call session with many revisions. Most of the saving comes from repeated media chores and fewer images in context.
-
-So tools pay off on long, repetitive work, not on short one-off tasks, and the optimizer says so instead of claiming a saving everywhere.
-
-## Privacy
-
-Everything runs locally with the Python standard library. The scripts read your transcripts from `~/.claude/projects` and never send anything. Reports show only short previews (at most 100 characters per line), and the repo's tests block committing any `.jsonl` transcript.
-
-## Check the package
-
-```
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+```sh
+claude --plugin-dir ./plugins/skill-optimizer
 ```
 
-## License
+Ask: **Audit my deploy skill without changing files or reading session history.** For a deeper review, specify a project and authorized Claude Code logs. Ask for implementation separately. Commits, publishing and installation require permission.
 
-MIT
+## Run the checks directly
+
+Python 3.9+, standard library only. From `plugins/skill-optimizer/skills/skill-optimizer`, substitute paths to your own skill and logs:
+
+```sh
+python scripts/skill_cost.py .
+python scripts/stats.py first.jsonl second.jsonl --turns 1
+python scripts/repeats.py first.jsonl second.jsonl --turns 1
+python scripts/compare.py --before first.jsonl --after second.jsonl --turns 1
+```
+
+`--turns 1` selects the first user request, not the first model call. Other agents need compatible JSONL with usage for runtime analysis. `sessions.py` searches mentions, not verified invocations. Review only authorized project logs. Scripts run locally but agent-visible output may reach your model provider. `repeats.py` hides code previews unless you request `--show N`. Treat filenames and command shapes as sensitive too.
+
+## Reduce input instead of just measuring it
+
+From the same skill folder, use a version-controlled copy of the target:
+
+```sh
+python scripts/defer.py TARGET
+python scripts/defer.py TARGET --section "Examples" --when "For worked examples"
+python scripts/defer.py TARGET --section "Examples" --when "For worked examples" --apply
+python scripts/skill_cost.py TARGET --brief
+```
+
+Only `--apply` edits the target. It replaces a unique `##` section with a conditional pointer and writes the original section to a new reference. Review the diff and relative links; use simple Markdown, not nested containers. Keep mandatory rules inline. Restore the original and remove the new reference if either task path regresses. Use `--brief` for counts and warnings without inventory. Only use `--check-help` on trusted targets: it executes scripts.
+
+To reproduce the text benchmark from repository root run `uv run --with tiktoken python benchmark.py PATH_TO_CLAPCODE_SKILL_MD` using [this source](https://github.com/necromancer124/clapcode/blob/3ac4616b05c7fdf04639be52db94d69a1fbd9857/plugins/clapcode/skills/clapcode/SKILL.md). It edits a temporary copy. Counts use o200k_base, not Claude billing or session totals. Include extra tool calls when evaluating real tasks.
+
+## What the numbers mean
+
+- `skill_cost.py`: rough text footprint, not usage. Hosts can truncate descriptions or load files differently.
+- `stats.py`: recorded usage plus estimated attribution. Weighted units assume input 1, output 5, cache read 0.1 and write 1.25. They are not dollar prices.
+- `estimate.py`: what-if scenario assuming all repeated code is replaceable. Retention, cache behavior and avoided steps are uncertain. Parallel commands share one context charge.
+- `compare.py`: compares average weighted usage. Match tasks, model, cache conditions and output quality first. A 5% threshold is a rule of thumb, not a confidence interval.
+
+The original [clapcode](https://github.com/necromancer124/clapcode) example reported **7.9% more** weighted tokens on one short before/after pair. The **11% saving** on a 260-call project was a projection, not an observed improvement. Neither establishes typical savings.
+
+## Development
+
+Install `requirements-dev.txt` for tests, then run `python -m unittest discover -s tests -v` from the repository root. Tests generate synthetic transcripts in temporary directories. Do not store transcripts in the repository.

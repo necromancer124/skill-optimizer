@@ -65,10 +65,11 @@ class PackageTests(unittest.TestCase):
             self.assertNotRegex(text, r'gh[pousr]_[A-Za-z0-9]{30,}')
 
 
-if __name__ == '__main__':
-    unittest.main()
-
     def test_no_transcripts_in_repo(self):
         files = [p for p in ROOT.rglob('*.jsonl') if '.git' not in p.parts]
         self.assertEqual(files, [], 'Transcripts are private and must never be committed')
+
+
+if __name__ == '__main__':
+    unittest.main()
 

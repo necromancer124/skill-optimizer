@@ -85,10 +85,25 @@ class ScriptTests(unittest.TestCase):
         self.assertTrue(all(len(line) <= 100 for g in r['groups'] for line in g['preview']))
         self.assertIn('ffprobe -v -show_entries -of', [c['shape'] for c in r['command_shapes']])
 
+    def test_empty_after_is_not_a_saving(self):
+        self.b.write_text('', encoding='utf-8')
+        with self.assertRaisesRegex(AssertionError, 'usage'):
+            run('compare.py', '--before', self.a, '--after', self.b)
+
     def test_compare_verdict(self):
         out = run('compare.py', '--before', self.a, '--after', self.b, '--turns', '1')
         self.assertIn('| Model calls | 10 | 6 |', out)
         self.assertIn('Saved', out)
+
+    def test_parallel_commands_share_one_context(self):
+        lines = [json.loads(line) for line in self.a.read_text().splitlines()]
+        tools = [c for e in lines if e['type'] == 'assistant'
+                 for c in e['message']['content'] if c.get('name') == 'Bash']
+        lines[1]['message']['content'] = tools
+        self.a.write_text('\n'.join(map(json.dumps, lines[:2])), encoding='utf-8')
+        row = json.loads(run('estimate.py', self.a, '--covers', 'ffprobe'))['sessions'][0]
+        self.assertEqual(row['saved']['covered_commands'], 4)
+        self.assertEqual(row['saved']['covered_chores'], 1005)  # (20000 * .1 + 10) / 2
 
     def test_estimate_has_all_parts(self):
         r = json.loads(run('estimate.py', self.a, '--turns', '1', '--covers', 'ffprobe', '--images', '0.5',
@@ -100,12 +115,48 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(s['skill_growth'], 0)
         self.assertIn('verdict', r)
 
+    def test_repeats_respects_turn_limit_and_hides_code(self):
+        r = json.loads(run('repeats.py', self.a))
+        self.assertEqual(r['groups'][0]['preview'], [])
+        lines = self.a.read_text().splitlines()
+        lines.insert(3, lines[0])
+        self.a.write_text('\n'.join(lines), encoding='utf-8')
+        self.assertEqual(json.loads(run('repeats.py', self.a, '--turns', '1'))['groups'], [])
+
+    def test_defer_exact_section(self):
+        doc = self.tmp / 'SKILL.md'
+        example = '## Examples\n```md\n## fake heading\n```\n' + 'example data\n' * 100
+        original = '# Demo\nAlways validate.\n' + example + '## Checks\nNever skip tests.\n'
+        doc.write_text(original, encoding='utf-8')
+        args = ('defer.py', self.tmp, '--section', 'Examples', '--when', 'Need examples')
+        plan = json.loads(run(*args))
+        self.assertGreater(plan['chars_removed'], 0)
+        self.assertEqual(doc.read_text(), original)
+        run(*args, '--apply')
+        updated = doc.read_text()
+        self.assertIn('Never skip tests.', updated)
+        self.assertIn('Need examples', updated)
+        self.assertNotIn('example data', updated)
+        self.assertEqual((self.tmp / 'references/examples.md').read_text(), example)
+
     def test_sessions_search(self):
         r = json.loads(run('sessions.py', 'ffprobe', '--dir', self.tmp, '--min-hits', '2'))
         self.assertEqual([s['session'] for s in r['sessions']], [self.a.stem])
 
+    def test_brief_cost_never_runs_target_scripts(self):
+        (self.tmp / 'SKILL.md').write_text('# Demo\nUse example.py')
+        scripts = self.tmp / 'scripts'
+        scripts.mkdir()
+        (scripts / 'example.py').write_text('from pathlib import Path\nPath(__file__).with_suffix(".ran").touch()')
+        full = json.loads(run('skill_cost.py', self.tmp))
+        self.assertFalse((scripts / 'example.ran').exists())
+        brief = json.loads(run('skill_cost.py', self.tmp, '--brief'))
+        self.assertNotIn('files', brief)
+        for key in ('always', 'on_use', 'warnings'):
+            self.assertEqual(brief[key], full[key])
+
     def test_skill_cost_on_itself_is_clean(self):
-        r = json.loads(run('skill_cost.py', SKILL))
+        r = json.loads(run('skill_cost.py', SKILL, '--check-help'))
         self.assertEqual(r['warnings'], [])
         self.assertTrue(all(r['tools'].values()))
         self.assertLess(r['on_use'], 2500)
