@@ -15,8 +15,8 @@ Rules (fixed and printed with the result, so the estimate can be checked):
   skill growth    with --skill/--against, the extra SKILL.md tokens cost x1.25 once plus x0.1 per call,
                   and each new tool's --help text (read once when first used) costs x1.25 plus x0.1
                   for half the calls
-Weights are input-token equivalents, as in stats.py. Treat the result as +/- 50%: it says whether an
-optimization is worth building and roughly how much, not the exact number. Use compare.py for proof.
+Weights are input-token equivalents. This is a scenario, not a calibrated prediction.
+Parallel commands share one context charge. Validate with matched runs and compare.py.
 """
 import argparse
 import json
@@ -90,10 +90,12 @@ def main(argv=None):
                         runs[sh] = runs.get(sh, 0) + 1
                     if mine:
                         hits.append((u, mine))
+            covered_steps = set()
             for u, mine in hits:
                 if any(runs[sh] >= a.min_runs for sh in mine):
                     n_cov += 1
-                    chores += a.merge * step_context(s.steps[u['step']])
+                    covered_steps.add(u['step'])
+            chores = a.merge * sum(step_context(s.steps[i]) for i in covered_steps)
         # 3. images
         imgs = 0.0
         if a.images:
@@ -117,7 +119,7 @@ def main(argv=None):
     if abs(ch) < 0.05:
         verdict = 'Roughly a tie (%+.0f%%): not worth much on tasks like these.' % (ch * 100)
     elif ch < 0:
-        verdict = 'Likely saving: about %.0f%% (rough, +/- half of that).' % (-ch * 100)
+        verdict = 'Scenario saving: about %.0f%% under these assumptions, not measured.' % (-ch * 100)
     else:
         verdict = 'Likely worse: about %+.0f%%. The skill grows more than the tools save.' % (ch * 100)
     top = sorted(((k, v) for k, v in shape_runs.items() if v >= 3), key=lambda x: -x[1])[:8]

@@ -1,6 +1,6 @@
 # skill-optimizer
 
-Say **"optimize <skill>"**. Claude reads the local transcripts of sessions that used that skill and measures where the tokens went. It builds the work agents keep redoing into scripts inside the skill, updates SKILL.md and estimates the saving. Then it commits in the skill's repo; pushing and reinstalling wait for your go.
+Say **"audit <skill>"** for a read-only review or **"optimize <skill>"** for changes. Claude can inspect the skill alone or analyze authorized Claude Code transcripts to identify repeated work. Estimates are scenarios, not measured savings. Commits, publishing and installation require permission.
 
 ## Install
 
