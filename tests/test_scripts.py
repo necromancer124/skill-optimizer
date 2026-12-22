@@ -139,6 +139,41 @@ class ScriptTests(unittest.TestCase):
         self.assertNotIn('example data', updated)
         self.assertEqual((self.tmp / 'references/examples.md').read_text(), example)
 
+    def test_human_notes_setup_and_add(self):
+        doc, notes = self.tmp / 'SKILL.md', self.tmp / 'HUMAN_NOTES.md'
+        doc.write_text('---\nname: demo\n---\n\n# Demo\n\nAlways validate.\n', encoding='utf-8')
+        self.assertIsNone(json.loads(run('human_notes.py', self.tmp))['notes'])
+        self.assertFalse(notes.exists())
+        self.assertTrue(json.loads(run('human_notes.py', self.tmp, '--setup'))['created'])
+        run('human_notes.py', self.tmp, '--add', 'History', '--text', 'First version.')
+        before = notes.read_text(encoding='utf-8')
+        self.assertIn('First version.', before)
+        self.assertFalse(json.loads(run('human_notes.py', self.tmp, '--setup'))['created'])
+        self.assertEqual(notes.read_text(encoding='utf-8'), before)
+        skill = doc.read_text(encoding='utf-8')
+        self.assertEqual(skill.count('HUMAN_NOTES.md'), 1)
+        self.assertTrue(skill.startswith('---\nname: demo\n---\n\n# Demo\n'))
+        self.assertIn('Always validate.', skill)
+        status = json.loads(run('human_notes.py', self.tmp))
+        self.assertNotIn('History', status['empty_parts'])
+        self.assertIn('How to use it', status['empty_parts'])
+
+    def test_human_notes_move(self):
+        doc, notes = self.tmp / 'SKILL.md', self.tmp / 'HUMAN_NOTES.md'
+        original = '# Demo\n## Background\nIt began as a joke.\n```md\n## fake\n```\n## Checks\nNever skip tests.\n'
+        doc.write_text(original, encoding='utf-8')
+        plan = json.loads(run('human_notes.py', self.tmp, '--move', 'Background'))
+        self.assertNotIn('check_first', plan)
+        self.assertEqual(doc.read_text(encoding='utf-8'), original)
+        self.assertFalse(notes.exists())
+        self.assertIn('never', json.loads(run('human_notes.py', self.tmp, '--move', 'Checks'))['check_first'])
+        run('human_notes.py', self.tmp, '--move', 'Background', '--apply')
+        skill, text = doc.read_text(encoding='utf-8'), notes.read_text(encoding='utf-8')
+        self.assertNotIn('joke', skill)
+        self.assertNotIn('## fake', skill)
+        self.assertIn('Never skip tests.', skill)
+        self.assertIn('It began as a joke.\n```md\n## fake\n```', text)
+
     def test_sessions_search(self):
         r = json.loads(run('sessions.py', 'ffprobe', '--dir', self.tmp, '--min-hits', '2'))
         self.assertEqual([s['session'] for s in r['sessions']], [self.a.stem])

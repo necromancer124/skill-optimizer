@@ -29,3 +29,12 @@ Signals from `stats.py` and `repeats.py`, and the tool that usually fixes each.
 - The SKILL.md body is cached and re-read on every model call after the skill loads. 500 extra tokens × 60 calls is 30k cache reads, plus the cache write.
 - Add one table and one rule line. Move long explanations into `references/` and say exactly when to open each one ("read X only when the task is 3D").
 - Check with `skill_cost.py --against` before calling it done.
+
+## Notes for people
+Text an agent does not need (history, why a rule exists, ideas, status) costs tokens on every use if it sits in SKILL.md.
+- `human_notes.py TARGET --setup` creates `HUMAN_NOTES.md` with standard parts and adds one line to SKILL.md telling agents to skip it. It costs tokens only if an agent opens it.
+- Fill it for the person in plain words: `--add "What this skill does" --text "..."`. Write only what SKILL.md, the git history or the user supports; leave a part empty rather than guess a reason.
+- `--move "<section>"` takes a whole section out of SKILL.md without retyping it. Preview first. If it prints `check_first`, read that section before `--apply`.
+- Never move triggers, approvals, safety rules or required checks there: the agent would not see them.
+- Do not rely on `<!-- comments -->` in SKILL.md. Claude Code documents removing block-level HTML comments from CLAUDE.md, not from skill files.
+- Comments in source code are read along with the file. Do not strip useful ones to save tokens.

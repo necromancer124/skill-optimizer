@@ -44,7 +44,18 @@ python scripts/defer.py TARGET --section "Examples" --when "For worked examples"
 python scripts/skill_cost.py TARGET --brief
 ```
 
-Only `--apply` edits the target. It replaces a unique `##` section with a conditional pointer and writes the original section to a new reference. Review the diff and relative links; use simple Markdown, not nested containers. Keep mandatory rules inline. Restore the original and remove the new reference if either task path regresses. Use `--brief` for counts and warnings without inventory. Only use `--check-help` on trusted targets: it executes scripts.
+Text that only people need (why a rule exists, history, ideas) can leave SKILL.md completely:
+
+```sh
+python scripts/human_notes.py TARGET --setup
+python scripts/human_notes.py TARGET --add "History" --text "First version."
+python scripts/human_notes.py TARGET --move "Background"
+python scripts/human_notes.py TARGET --move "Background" --apply
+```
+
+This keeps it in `HUMAN_NOTES.md`, and one line in SKILL.md tells agents not to read that file. `--setup` and `--add` write directly; `--move` is a preview without `--apply`.
+
+With `defer.py`, only `--apply` edits the target. It replaces a unique `##` section with a conditional pointer and writes the original section to a new reference. Review the diff and relative links; use simple Markdown, not nested containers. Keep mandatory rules inline. Restore the original and remove the new reference if either task path regresses. Use `--brief` for counts and warnings without inventory. Only use `--check-help` on trusted targets: it executes scripts.
 
 To reproduce the text benchmark from repository root run `uv run --with tiktoken python benchmark.py PATH_TO_CLAPCODE_SKILL_MD` using [this source](https://github.com/necromancer124/clapcode/blob/3ac4616b05c7fdf04639be52db94d69a1fbd9857/plugins/clapcode/skills/clapcode/SKILL.md). It edits a temporary copy. Counts use o200k_base, not Claude billing or session totals. Include extra tool calls when evaluating real tasks.
 
