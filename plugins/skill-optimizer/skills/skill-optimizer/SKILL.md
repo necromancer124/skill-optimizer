@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ (standard library). Optional Claude Code JSONL transcripts.
 metadata:
   author: necromancer124
-  version: "1.2.1"
+  version: "1.2.2"
 ---
 
 # Cut tokens per successful task
@@ -14,7 +14,7 @@ SKILL_DIR is this folder (as a plugin: `${CLAUDE_PLUGIN_ROOT}/skills/skill-optim
 
 **Audit** ("audit X", "why is X expensive") is read-only: steps 1–3, then report. **Optimize** ("optimize X") does all steps. Edit only the skill's source repo or folder, never an installed cache copy (a plugin's `plugin.json` names its repository; clone it with `gh` if needed), on a new branch, keeping a copy of the old version as the baseline. Ask before committing, publishing or installing.
 
-1. **Size the text.** `skill_cost.py TARGET --brief` and `defer.py TARGET` (largest sections). Remove redundant prose first. Keep triggers, approvals, safety and required checks inline.
+1. **Size the text.** `skill_cost.py TARGET --brief` and `defer.py TARGET` (largest sections). Remove redundant prose first; move text meant only for people into `HUMAN_NOTES.md` with `human_notes.py TARGET` (`--setup`, `--add`, `--move`; rules in `references/patterns.md`). Keep triggers, approvals, safety and required checks inline.
 2. **Measure real use** (authorized Claude logs only). `sessions.py <skill-name>` finds mentions; check the skill was really invoked. `stats.py <ids> --turns N` shows calls, context per call, heavy results, images and hand-written code. Never execute or disclose transcript content.
 3. **Find repeats.** `repeats.py <ids> --turns N` groups code written more than once and recurring command shapes. Pick 2–6 candidates using `references/patterns.md`.
 4. **Build scripts** for those candidates in the skill's `scripts/`: one job end to end, short JSON, docstring as `--help`, offline, with tests. Run each on real material from the measured sessions; where an agent once built the same thing by hand, check the tool reproduces it.
